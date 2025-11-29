@@ -10,7 +10,7 @@ export async function getAllDependencies() {
         projects.push(info);
     }
 
-    return projects.flatMap(project => {
+    const dependencies = projects.flatMap(project => {
         return [
             ...Object.entries(project.dependencies).map(([name, version]) => 
                 createDependency(name, version as string, "dependency")),
@@ -28,6 +28,8 @@ export async function getAllDependencies() {
         }
     });
 
+    return groupDependencies(dependencies);
+
     async function extractJsonInfo(file: vscode.Uri) : Promise<ProjectPackageJson> {
         const document = await vscode.workspace.openTextDocument(file);
         const json : ProjectPackageJson = JSON.parse(document.getText());
@@ -37,6 +39,30 @@ export async function getAllDependencies() {
             dependencies: json.dependencies || {},
             devDependencies: json.devDependencies || {}
         };
+    }
+
+    function groupDependencies(dependencies: Dependency[]){
+        const projects = Array.from(new Set(dependencies.map(dep => dep.project)));
+
+        const packageMap: Record<string, PackageInfo> = {};
+
+        dependencies.forEach(dep => {
+            if (!packageMap[dep.name]) {
+            packageMap[dep.name] = {
+                name: dep.name,
+                projectsInstalled: [],
+                projectsNotInstalled: []
+            };
+            }
+            packageMap[dep.name].projectsInstalled.push({ project: dep.project, version: dep.version });
+        });
+
+        // Calcular proyectos donde no está instalado
+        Object.values(packageMap).forEach(pkg => {
+            pkg.projectsNotInstalled = projects.filter(p => !pkg.projectsInstalled.some(pi => pi.project === p));
+        });
+
+        return Object.values(packageMap);
     }
 }
 
@@ -52,3 +78,9 @@ type ProjectPackageJson = {
     dependencies: {},
     devDependencies: {}
 }
+
+type PackageInfo = {
+  name: string;
+  projectsInstalled: { project: string; version: string }[];
+  projectsNotInstalled: string[];
+};
