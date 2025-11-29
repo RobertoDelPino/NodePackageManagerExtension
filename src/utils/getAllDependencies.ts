@@ -3,22 +3,22 @@ import * as vscode from "vscode";
 export async function getAllDependencies() {
     const jsonFiles = await vscode.workspace.findFiles('**/package.json', '**/{node_modules,.next}/**');
 
-    let projects : any[] = []; // TODO: add type
+    let projects : ProjectPackageJson[] = [];
 
     for (const file of jsonFiles) {
         const info = await extractJsonInfo(file);
         projects.push(info);
     }
 
-    const allDeps = projects.flatMap(project => {
+    return projects.flatMap(project => {
         return [
-            ...Object.entries(project.deps).map(([name, version]) => 
+            ...Object.entries(project.dependencies).map(([name, version]) => 
                 createDependency(name, version as string, "dependency")),
-            ...Object.entries(project.devDeps).map(([name, version]) => 
+            ...Object.entries(project.devDependencies).map(([name, version]) => 
                 createDependency(name, version as string, "devDependency"))
         ];
 
-        function createDependency(name: string, version: string, type: string){
+        function createDependency(name: string, version: string, type: string) : Dependency{
             return {
                 project: project.name,
                 name,
@@ -28,16 +28,27 @@ export async function getAllDependencies() {
         }
     });
 
-    return allDeps;
-
-    async function extractJsonInfo(file: vscode.Uri){
+    async function extractJsonInfo(file: vscode.Uri) : Promise<ProjectPackageJson> {
         const document = await vscode.workspace.openTextDocument(file);
-        const json = JSON.parse(document.getText());
+        const json : ProjectPackageJson = JSON.parse(document.getText());
 
         return {
             name: json.name,
-            deps: json.dependencies || {},
-            devDeps: json.devDependencies || {}
+            dependencies: json.dependencies || {},
+            devDependencies: json.devDependencies || {}
         };
     }
+}
+
+type Dependency = {
+    project: string,
+    name: string,
+    version: string,
+    type: string,
+}
+
+type ProjectPackageJson = {
+    name: string,
+    dependencies: {},
+    devDependencies: {}
 }
